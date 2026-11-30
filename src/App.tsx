@@ -1,137 +1,218 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from 'react';
+import { LazyMotion, domAnimation } from 'motion/react';
 import { Analytics } from '@vercel/analytics/react';
-import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/Navbar';
+import { NavigationOverlay } from './components/NavigationOverlay';
+import { MobileDock } from './components/MobileDock';
+import { SectionRail } from './components/SectionRail';
 import { Hero } from './components/Hero';
-import { FeaturedProjects } from './components/FeaturedProjects';
-import { TechStack } from './components/TechStack';
-import { PipelineSimulator } from './components/PipelineSimulator';
+import { SelectedWork } from './components/SelectedWork';
+import { ProjectArchive } from './components/ProjectArchive';
+import { Capabilities } from './components/Capabilities';
+import { EngineeringWorkflow } from './components/EngineeringWorkflow';
+import { AboutSection } from './components/AboutSection';
 import { Experience } from './components/Experience';
-import { About } from './components/About';
-import { Testimonials } from './components/Testimonials';
-import { ContactCTA } from './components/ContactCTA';
+import { ContactSection } from './components/ContactSection';
 import { Footer } from './components/Footer';
-import { ResumeModal } from './components/ResumeModal';
-import { ProjectModal } from './components/ProjectModal';
-import { Project } from './types';
+import { NotFoundPage } from './components/NotFoundPage';
+import { ChapterTransition } from './components/ui/DesignPrimitives';
+import { CustomCursor } from './components/ui/CustomCursor';
+import { caseStudiesData } from './data/portfolioData';
+import { CaseStudy } from './types';
+import { SectionId, scrollToSection, useActiveSection } from './hooks/useActiveSection';
 
-interface SectionDividerProps {
-  className?: string;
-}
-
-const SectionDivider: React.FC<SectionDividerProps> = ({ className = '' }) => (
-  <div className={`w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 ${className}`} aria-hidden="true">
-    <div className="border-t border-slate-200/80 dark:border-white/[0.08] transition-colors duration-200" />
-  </div>
+const ResumeModal = lazy(() =>
+  import('./components/ResumeModal').then((m) => ({ default: m.ResumeModal }))
+);
+const CaseStudyModal = lazy(() =>
+  import('./components/CaseStudyModal').then((m) => ({ default: m.CaseStudyModal }))
 );
 
-function PortfolioApp() {
-  const [resumeModalOpen, setResumeModalOpen] = useState(false);
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
-  const [selectedProjectForPipeline, setSelectedProjectForPipeline] = useState<string | null>(null);
+const isKnownHomeRoute = (pathname: string) => {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  return normalized === '/' || normalized === '/index.html';
+};
+
+export default function App() {
+  const [resumeOpen, setResumeOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeStudy, setActiveStudy] = useState<CaseStudy | null>(null);
+  const [pathname, setPathname] = useState(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
+  const activeSection = useActiveSection();
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const isNotFound = !isKnownHomeRoute(pathname);
 
   useEffect(() => {
     if ('scrollRestoration' in window.history) {
       window.history.scrollRestoration = 'manual';
     }
-    window.scrollTo(0, 0);
+
+    const syncFromLocation = () => {
+      setPathname(window.location.pathname);
+      const hash = window.location.hash;
+      if (hash.startsWith('#case-study-')) {
+        const id = hash.replace('#case-study-', '');
+        const matched = caseStudiesData.find((s) => s.id === id) ?? null;
+        setActiveStudy(matched);
+      } else {
+        setActiveStudy(null);
+      }
+    };
+
+    syncFromLocation();
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('hashchange', syncFromLocation);
+    };
   }, []);
 
-  const scrollToPipeline = (projectName?: string) => {
-    if (projectName) {
-      setSelectedProjectForPipeline(projectName);
+  const handleNavigate = useCallback(
+    (targetId: SectionId = 'top') => {
+      if (isNotFound) {
+        const nextUrl = targetId === 'top' ? '/' : `/#${targetId}`;
+        window.history.pushState({}, '', nextUrl);
+        setPathname('/');
+        window.setTimeout(() => {
+          scrollToSection(targetId);
+        }, 60);
+        return;
+      }
+      scrollToSection(targetId);
+    },
+    [isNotFound]
+  );
+
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const openResume = useCallback(() => setResumeOpen(true), []);
+  const closeResume = useCallback(() => setResumeOpen(false), []);
+
+  const openStudy = useCallback((study: CaseStudy) => {
+    setActiveStudy(study);
+    if (typeof window !== 'undefined') {
+      const nextHash = `#case-study-${study.id}`;
+      if (window.location.hash.startsWith('#case-study-')) {
+        window.history.replaceState({}, '', nextHash);
+      } else {
+        window.history.pushState({}, '', nextHash);
+      }
     }
-    const el = document.getElementById('pipeline-simulator');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
+  const closeStudy = useCallback(() => {
+    setActiveStudy(null);
+    if (typeof window !== 'undefined' && window.location.hash.startsWith('#case-study-')) {
+      window.history.replaceState(
+        {},
+        '',
+        window.location.pathname + window.location.search
+      );
     }
-  };
+  }, []);
+
+  // Global keyboard shortcut: press 'M' outside inputs to toggle the full-screen menu
+  useEffect(() => {
+    const handleGlobalKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (e.key.toLowerCase() === 'm' && !resumeOpen && !activeStudy) {
+        e.preventDefault();
+        setMenuOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKey);
+    return () => window.removeEventListener('keydown', handleGlobalKey);
+  }, [resumeOpen, activeStudy]);
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0a0a0a] text-slate-900 dark:text-[#f2f2f2] relative selection:bg-[#22d472]/25 selection:text-[#15803d] dark:selection:text-[#22d472] transition-colors duration-200">
-      {/* Fixed Navbar with Theme Toggle */}
+    <LazyMotion features={domAnimation}>
+      <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      {/* Accessible Skip Link */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:px-4 focus:py-2.5 focus:rounded-sm focus:bg-[var(--accent-lime)] focus:text-[var(--accent-lime-ink)] focus:font-mono focus:text-xs focus:font-semibold"
+      >
+        Skip to main content
+      </a>
+
       <Navbar
-        onOpenResume={() => setResumeModalOpen(true)}
-        onOpenTerminal={() => scrollToPipeline()}
+        activeSection={activeSection}
+        menuOpen={menuOpen}
+        onToggleMenu={() => setMenuOpen((prev) => !prev)}
+        menuTriggerRef={menuTriggerRef}
+        onNavigate={handleNavigate}
       />
 
-      {/* Main Content Sections */}
-      <main>
-        {/* 1. Hero Section with Profile Photo & Interactive Motion */}
-        <Hero
-          onOpenResume={() => setResumeModalOpen(true)}
-          onOpenTerminal={() => scrollToPipeline()}
-        />
+      <NavigationOverlay
+        isOpen={menuOpen}
+        activeSection={activeSection}
+        onClose={closeMenu}
+        onOpenResume={openResume}
+        returnFocusRef={menuTriggerRef}
+        onNavigate={handleNavigate}
+      />
 
-        <SectionDivider />
+      {!isNotFound && <SectionRail activeSection={activeSection} />}
 
-        {/* 2. Featured Projects with Architecture Breakdowns */}
-        <FeaturedProjects
-          onSelectProject={(project) => setSelectedProject(project)}
-          onLaunchPipelineSimulator={(projectName) => scrollToPipeline(projectName)}
-        />
-
-        <SectionDivider />
-
-        {/* 3. The Tech Stack */}
-        <TechStack />
-
-        <SectionDivider />
-
-        {/* 4. Live Interactive CI/CD Pipeline Simulator & CLI Terminal */}
-        <PipelineSimulator
-          selectedProjectTitle={selectedProjectForPipeline}
-          onClearSelectedProject={() => setSelectedProjectForPipeline(null)}
-        />
-
-        <SectionDivider />
-
-        {/* 5. Experience, Education & Verified Certifications */}
-        <Experience />
-
-        <SectionDivider />
-
-        {/* 6. About Me & Engineering Philosophy */}
-        <About onOpenResume={() => setResumeModalOpen(true)} />
-
-        <SectionDivider />
-
-        {/* 7. Testimonials & Endorsements */}
-        <Testimonials />
-
-        <SectionDivider />
-
-        {/* 8. Contact CTA & Direct Dispatch Form */}
-        <ContactCTA />
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
+        {isNotFound ? (
+          <NotFoundPage pathname={pathname} onReturnHome={handleNavigate} />
+        ) : (
+          <>
+            <Hero onOpenResume={openResume} />
+            <SelectedWork onSelectCaseStudy={openStudy} />
+            <ProjectArchive />
+            <ChapterTransition
+              fromIndex="01"
+              toIndex="02"
+              caption="Architecture"
+              leadPhrase="From live interfaces"
+              accentPhrase="to the stack underneath."
+            />
+            <Capabilities />
+            <EngineeringWorkflow />
+            <ChapterTransition
+              fromIndex="03"
+              toIndex="04"
+              caption="Practice"
+              leadPhrase="Deployment habits"
+              accentPhrase="shaped by real teams."
+            />
+            <AboutSection />
+            <Experience />
+            <ContactSection />
+          </>
+        )}
       </main>
 
-      {/* Footer */}
-      <Footer />
+      <Footer onNavigate={handleNavigate} />
 
-      {/* Modals */}
-      <ResumeModal
-        isOpen={resumeModalOpen}
-        onClose={() => setResumeModalOpen(false)}
-      />
+      {!isNotFound && !menuOpen && (
+        <MobileDock activeSection={activeSection} onNavigate={handleNavigate} />
+      )}
 
-      <ProjectModal
-        project={selectedProject}
-        onClose={() => setSelectedProject(null)}
-        onRunSimulation={(projectName) => {
-          setSelectedProject(null);
-          scrollToPipeline(projectName);
-        }}
-      />
-    </div>
+      <Suspense fallback={null}>
+        <ResumeModal isOpen={resumeOpen} onClose={closeResume} />
+        <CaseStudyModal
+          study={activeStudy}
+          onClose={closeStudy}
+          onSelectStudy={openStudy}
+        />
+      </Suspense>
+      <CustomCursor />
+      {typeof window !== 'undefined' &&
+        (window.location.hostname.endsWith('.vercel.app') ||
+          import.meta.env.VITE_ENABLE_VERCEL_ANALYTICS === 'true') && <Analytics />}
+      </div>
+    </LazyMotion>
   );
 }
-
-export default function App() {
-  return (
-    <ThemeProvider>
-      <PortfolioApp />
-      <Analytics />
-    </ThemeProvider>
-  );
-}
-

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://imran-portfolio-self.vercel.app/sitemap.xml

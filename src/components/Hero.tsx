@@ -1,214 +1,239 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import { personalInfo } from '../data/portfolioData';
-import { Terminal, FileText, ArrowRight, CheckCircle2, ShieldCheck, Box, Activity } from 'lucide-react';
+import { scrollToSection } from '../hooks/useActiveSection';
+import { MaskedLine, ParallaxNumeral, STUDIO_EASE } from './ui/DesignPrimitives';
 
 interface HeroProps {
   onOpenResume: () => void;
-  onOpenTerminal: () => void;
 }
 
-export const Hero: React.FC<HeroProps> = ({ onOpenResume, onOpenTerminal }) => {
-  const headlineWords = ['Building', 'apps', 'people', 'use'];
+const disciplineSummary = [
+  'React & Next.js',
+  'Node.js & Laravel',
+  'ERP, CRM & Invoicing',
+  'Docker, Linux & CI/CD',
+];
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.08,
-        delayChildren: 0.1,
-      },
-    },
-  };
-
-  const wordVariants = {
-    hidden: { opacity: 0, y: 16 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] },
-    },
-  };
+export const Hero: React.FC<HeroProps> = ({ onOpenResume }) => {
+  const [imageError, setImageError] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const prefersReduced = useReducedMotion();
 
   return (
-    <section className="relative pt-24 sm:pt-28 pb-12 sm:pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto overflow-hidden">
-      
-      {/* Background ambient gradient motion & glowing aura */}
-      <div className="absolute top-1/4 left-1/3 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-gradient-to-tr from-[#22d472]/[0.08] via-[#38bdf8]/[0.06] to-transparent rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute top-1/2 right-10 w-[380px] h-[380px] bg-[#38bdf8]/[0.05] rounded-full blur-[120px] pointer-events-none" />
+    <section
+      id="top"
+      className="relative lg:min-h-[100svh] flex flex-col justify-between pt-[72px] sm:pt-24 lg:pt-28 pb-6 sm:pb-8 px-4 sm:px-8 lg:px-12 overflow-hidden border-b border-[var(--border-hairline)]"
+    >
+      {/* Subtle Coordinate Grid Backdrop */}
+      <div
+        className="absolute inset-0 studio-grid-lines opacity-35 pointer-events-none [mask-image:radial-gradient(ellipse_at_60%_42%,black_25%,transparent_80%)]"
+        aria-hidden="true"
+      />
 
-      {/* Main 12-Column Hero Grid Container */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center relative z-10">
-        
-        {/* Left Column (5 Cols): Typography & CTAs */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="lg:col-span-5 flex flex-col justify-center space-y-6"
-        >
-          <div className="space-y-4">
-            {/* Availability Pill */}
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#121212] dark:bg-[#121212] light:bg-white border border-[#212121] dark:border-[#212121] light:border-slate-200 shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-[#22d472] dark:bg-[#22d472] light:bg-[#16a34a] animate-pulse" />
-              <span className="font-mono text-xs sm:text-sm text-[#22d472] dark:text-[#22d472] light:text-[#16a34a] font-semibold tracking-wide">
-                AVAILABLE FOR HIRE · 2026
-              </span>
-              <span className="text-slate-500 dark:text-slate-600">·</span>
-              <span className="font-mono text-xs sm:text-sm text-[#38bdf8] dark:text-[#38bdf8] light:text-[#0284c7] font-medium">
-                BSSE Graduate
-              </span>
-            </div>
+      {/* Subtle Oversized Architectural Monogram in Open Negative Gutter (Desktop) */}
+      <ParallaxNumeral
+        numeral="MI"
+        range={[-16, 24]}
+        className="hidden lg:block absolute left-[43%] top-16 font-display text-[15rem] xl:text-[20rem] font-extrabold leading-none tracking-[-0.06em] editorial-stroke-numeral"
+      />
 
-            {/* Word-by-Word Headline Stagger */}
-            <motion.h1
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className="text-4xl sm:text-5xl lg:text-[3.25rem] font-black text-slate-900 dark:text-[#f2f2f2] tracking-[-0.04em] leading-[1.08] flex flex-wrap gap-x-3 gap-y-1"
+      {/* Main Content Stage */}
+      <div className="relative z-10 w-full max-w-7xl mx-auto flex-1 flex items-center py-2 sm:py-6 lg:py-8">
+        <div className="w-full grid grid-cols-[minmax(0,1fr)_88px] sm:grid-cols-[minmax(0,1fr)_116px] lg:grid-cols-12 gap-x-3.5 gap-y-5 sm:gap-x-6 lg:gap-x-12 lg:gap-y-6 items-center">
+          {/* Identity Block (Mobile top-left track; Desktop top-left 7 cols row 1) */}
+          <div className="min-w-0 lg:col-span-7 lg:col-start-1 lg:row-start-1 lg:self-end space-y-2.5 sm:space-y-4">
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] sm:text-xs text-[var(--ink-muted)]"
             >
-              {headlineWords.map((word, i) => (
-                <motion.span key={i} variants={wordVariants} className="inline-block">
-                  {word}
-                </motion.span>
-              ))}
-              <span className="text-[#22d472] dark:text-[#22d472] light:text-[#16a34a]">.</span>
-            </motion.h1>
+              <span className="text-[var(--accent-lime)]">Full Stack</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-[var(--ink-primary)]">DevOps Engineer</span>
+              <span className="hidden sm:inline" aria-hidden="true">
+                ·
+              </span>
+              <span className="hidden sm:inline">{personalInfo.availability}</span>
+            </motion.div>
 
-            {/* Subtitle & Value Proposition */}
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-              <strong className="text-slate-900 dark:text-[#f2f2f2] font-semibold">DevOps Engineer &amp; Full-Stack Developer</strong> specializing in GitHub Actions CI/CD automation, multi-stage Docker containerization, Python backends, and responsive React interfaces.
+            <h1 className="font-display text-[clamp(1.3rem,5.4vw,2.6rem)] sm:text-5xl lg:text-[4.35rem] xl:text-[5.25rem] tracking-[-0.04em] leading-[0.94] text-[var(--ink-primary)]">
+              <MaskedLine
+                immediate
+                className="font-medium text-[var(--ink-secondary)] lg:text-[var(--ink-primary)]/90"
+              >
+                Muhammad
+              </MaskedLine>
+              <MaskedLine
+                immediate
+                delay={0.07}
+                className="font-extrabold text-[var(--ink-primary)] lg:pl-10 xl:pl-14"
+              >
+                Imran<span className="text-[var(--accent-lime)]">.</span>
+              </MaskedLine>
+            </h1>
+
+            <p className="lg:hidden font-mono text-[11px] text-[var(--ink-muted)]">
+              {personalInfo.location} · Remote Ready
             </p>
           </div>
 
-          {/* Action CTAs */}
-          <div className="space-y-3 pt-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <a
-                id="hero-explore-projects-btn"
-                href="#projects"
-                aria-label="Explore Projects and Architectural Work"
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-mono font-bold bg-[#22d472] dark:bg-[#22d472] light:bg-[#16a34a] text-[#0a0a0a] light:text-white hover:bg-[#18a355] transition-all shadow-[0_0_20px_rgba(34,212,114,0.3)] hover:shadow-[0_0_30px_rgba(34,212,114,0.45)] cursor-pointer"
+          {/* Framed Portrait (Mobile top-right track; Desktop right 5 cols spanning 2 rows) */}
+          <motion.div
+            initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+            className="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2"
+          >
+            <div className="studio-surface border border-[var(--border-hairline)] overflow-hidden flex flex-col">
+              <div className="hidden lg:flex px-4 py-2.5 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)] items-center justify-between gap-3 font-mono text-[11px] text-[var(--ink-muted)]">
+                <span>{personalInfo.name}</span>
+                <span>B.S. Software Engineering</span>
+              </div>
+
+              <div className="relative aspect-[4/5] lg:aspect-auto lg:h-[430px] flex items-end justify-center bg-[#090B0A] overflow-hidden px-1.5 pt-2 sm:px-3 sm:pt-5 lg:px-4 lg:pt-8">
+                {!imageError ? (
+                  <>
+                    <picture className="h-full w-full flex items-end justify-center">
+                      <source srcSet={personalInfo.avatarWebp} type="image/webp" />
+                      <img
+                        ref={(el) => {
+                          if (el?.complete && !imageLoaded) setImageLoaded(true);
+                        }}
+                        src={personalInfo.avatarFallback}
+                        alt={`${personalInfo.name}, ${personalInfo.roleTitle}`}
+                        width={480}
+                        height={480}
+                        loading="eager"
+                        fetchPriority="high"
+                        referrerPolicy="no-referrer"
+                        onLoad={() => setImageLoaded(true)}
+                        onError={() => setImageError(true)}
+                        className={`w-auto max-w-full max-h-full lg:max-h-[400px] object-contain object-bottom select-none contrast-[1.03] saturate-[0.92] transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                          imageLoaded || prefersReduced
+                            ? 'opacity-100 scale-100 translate-y-0'
+                            : 'opacity-0 scale-[1.025] translate-y-1.5'
+                        }`}
+                      />
+                    </picture>
+                    <div
+                      className="absolute inset-x-0 bottom-0 h-8 sm:h-12 lg:h-20 bg-gradient-to-t from-[#090B0A] via-[#090B0A]/55 to-transparent pointer-events-none"
+                      aria-hidden="true"
+                    />
+                  </>
+                ) : (
+                  <div className="h-full w-full flex items-center justify-center font-display text-2xl lg:text-4xl font-bold text-[var(--ink-muted)]">
+                    MI
+                  </div>
+                )}
+              </div>
+
+              <div className="hidden lg:flex px-4 py-3 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] items-center justify-between gap-2 font-mono text-[11px] text-[var(--ink-muted)]">
+                <span className="text-[var(--ink-secondary)]">{personalInfo.location}</span>
+                <span>{personalInfo.workMode}</span>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Summary & Thumb-Friendly Actions (Mobile full-width below lockup; Desktop left 7 cols row 2) */}
+          <div className="col-span-2 lg:col-span-7 lg:col-start-1 lg:row-start-2 lg:self-start space-y-5 sm:space-y-6">
+            <div className="space-y-3 sm:space-y-4">
+              <motion.p
+                initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+                className="font-sans text-lg sm:text-2xl lg:text-[1.6rem] font-light tracking-[-0.015em] leading-[1.32] text-[var(--ink-secondary)] max-w-2xl text-balance"
               >
-                <span>EXPLORE WORK</span>
-                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                <strong className="font-semibold text-[var(--ink-primary)]">
+                  Full-stack web applications
+                </strong>
+                , business systems, and{' '}
+                <strong className="font-semibold text-[var(--ink-primary)]">
+                  automated delivery
+                </strong>
+                .
+              </motion.p>
+
+              <motion.p
+                initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+                className="text-sm sm:text-base text-[var(--ink-muted)] leading-[1.65] max-w-[56ch]"
+              >
+                I build web applications, ERP and invoicing systems with React, Next.js, Node.js, and Laravel—and automate their builds and deployments with Docker, Linux, and GitHub Actions.
+              </motion.p>
+            </div>
+
+            <motion.div
+              initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+              className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3.5 pt-1"
+            >
+              <a
+                href="#work"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('work');
+                }}
+                className="inline-flex items-center justify-center gap-2 px-4 sm:px-6 py-3 sm:py-3.5 min-h-[46px] rounded-sm text-sm font-semibold bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] hover:bg-[var(--accent-lime-hover)] transition-colors whitespace-nowrap shrink-0"
+              >
+                <span>Explore Work</span>
+                <ArrowUpRight className="w-4 h-4" />
+              </a>
+
+              <a
+                href="#contact"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollToSection('contact');
+                }}
+                className="inline-flex items-center justify-center px-4 sm:px-6 py-3 sm:py-3.5 min-h-[46px] rounded-sm text-sm font-medium border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent-lime)] hover:text-[var(--accent-lime)] transition-colors whitespace-nowrap shrink-0"
+              >
+                Contact
               </a>
 
               <button
-                id="hero-view-cv-btn"
+                type="button"
                 onClick={onOpenResume}
-                aria-label="Open CV and Resume viewer"
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-mono font-semibold text-slate-800 dark:text-[#f2f2f2] bg-white dark:bg-[#121212] border border-slate-200 dark:border-[#212121] hover:border-[#22d472] dark:hover:border-[#22d472] hover:text-[#16a34a] dark:hover:text-[#22d472] transition-all cursor-pointer shadow-xs"
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center sm:px-3 py-2.5 sm:py-3.5 min-h-[44px] sm:min-h-[46px] rounded-sm sm:rounded-none border border-[var(--border-hairline)] sm:border-transparent bg-[var(--bg-surface)]/50 sm:bg-transparent text-xs sm:text-sm font-mono text-[var(--ink-secondary)] sm:text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <FileText className="w-4 h-4" />
-                <span>Download CV</span>
+                View Resume / CV
               </button>
-
-              <button
-                id="hero-open-cli-btn"
-                onClick={onOpenTerminal}
-                aria-label="Launch Live Interactive Pipeline Simulator"
-                className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-mono text-slate-700 dark:text-slate-300 hover:text-[#16a34a] dark:hover:text-[#22d472] bg-white dark:bg-[#121212] border border-slate-200 dark:border-[#212121] transition-all cursor-pointer shadow-xs"
-                title="Launch Live Pipeline Simulator"
-              >
-                <Terminal className="w-4 h-4 text-[#16a34a] dark:text-[#22d472]" />
-                <span className="hidden sm:inline font-medium">CLI Simulator</span>
-              </button>
-            </div>
+            </motion.div>
           </div>
+        </div>
+      </div>
 
-          {/* Quick Technology Pills */}
-          <div className="pt-3.5 border-t border-slate-200 dark:border-[#212121]/80">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-mono text-slate-500 dark:text-slate-400 font-semibold tracking-wider">
-                CORE TOOLING &amp; RUNTIME:
-              </span>
-              <span className="text-[11px] font-mono text-[#38bdf8] dark:text-[#38bdf8] light:text-[#0284c7] font-medium">
-                100% CI/CD Tested
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { name: 'GitHub Actions', accent: 'border-[#22d472]/30 text-slate-800 dark:text-[#f2f2f2]' },
-                { name: 'Docker', accent: 'border-[#38bdf8]/30 text-slate-800 dark:text-[#f2f2f2]' },
-                { name: 'Python / Flask', accent: 'border-slate-300 dark:border-[#212121] text-slate-800 dark:text-[#f2f2f2]' },
-                { name: 'React', accent: 'border-[#38bdf8]/30 text-slate-800 dark:text-[#f2f2f2]' },
-                { name: 'Bash', accent: 'border-slate-300 dark:border-[#212121] text-slate-800 dark:text-[#f2f2f2]' },
-                { name: 'DevSecOps', accent: 'border-[#22d472]/30 text-slate-800 dark:text-[#f2f2f2]' },
-              ].map((tag) => (
-                <span
-                  key={tag.name}
-                  className={`text-xs font-mono px-2.5 py-1 rounded-lg bg-white dark:bg-[#121212] border ${tag.accent} shadow-xs font-medium`}
-                >
-                  {tag.name}
+      {/* Bottom Hairline Anchor & Smooth Scroll Cue */}
+      <div className="relative z-10 w-full max-w-7xl mx-auto pt-4 sm:pt-5 mt-4 sm:mt-0 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="font-mono text-[11px] sm:text-xs text-[var(--ink-muted)] flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {disciplineSummary.map((item, idx) => (
+            <React.Fragment key={item}>
+              <span className="text-[var(--ink-secondary)]">{item}</span>
+              {idx < disciplineSummary.length - 1 && (
+                <span aria-hidden="true" className="text-[var(--border-strong)]">
+                  ·
                 </span>
-              ))}
-            </div>
-          </div>
-        </motion.div>
+              )}
+            </React.Fragment>
+          ))}
+        </div>
 
-        {/* Right Column (7 Cols): Transparent Portrait Blended Seamlessly into Hero Canvas with Interactive Motifs */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.6, delay: 0.15 }}
-          className="lg:col-span-7 relative flex items-center justify-center lg:justify-end"
+        <button
+          type="button"
+          onClick={() => scrollToSection('work')}
+          aria-label="Scroll to selected work"
+          className="hidden sm:inline-flex group items-center gap-2.5 min-h-[44px] font-mono text-xs text-[var(--ink-secondary)] hover:text-[var(--accent-lime)] transition-colors cursor-pointer shrink-0"
         >
-          {/* Subtle Ambient Radial Glow directly behind the person */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 sm:w-[420px] h-80 sm:h-[420px] rounded-full bg-gradient-to-br from-[#22d472]/15 to-[#38bdf8]/10 blur-[90px] pointer-events-none" />
-
-          {/* Floating DevOps Status Cards around portrait */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6, delay: 0.4 }}
-            className="absolute top-6 left-0 sm:left-4 z-20 hidden sm:flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/90 dark:bg-[#121212]/90 backdrop-blur-md border border-slate-200 dark:border-[#212121] shadow-lg"
-          >
-            <div className="w-6 h-6 rounded-lg bg-[#22d472]/15 flex items-center justify-center text-[#16a34a] dark:text-[#22d472]">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            </div>
-            <div className="text-left font-mono">
-              <div className="text-[11px] font-bold text-slate-900 dark:text-white">CI/CD: PASSING</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">Zero manual effort</div>
-            </div>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6, delay: 0.55 }}
-            className="absolute bottom-8 right-2 sm:right-6 z-20 hidden sm:flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/90 dark:bg-[#121212]/90 backdrop-blur-md border border-slate-200 dark:border-[#212121] shadow-lg"
-          >
-            <div className="w-6 h-6 rounded-lg bg-[#38bdf8]/15 flex items-center justify-center text-[#0284c7] dark:text-[#38bdf8]">
-              <Box className="w-3.5 h-3.5" />
-            </div>
-            <div className="text-left font-mono">
-              <div className="text-[11px] font-bold text-slate-900 dark:text-white">DOCKER: MULTI-STAGE</div>
-              <div className="text-[10px] text-slate-500 dark:text-slate-400">65% image reduction</div>
-            </div>
-          </motion.div>
-
-          {/* The Exact Transparent Portrait with WebP + PNG fallback */}
-          <div className="relative z-10 flex items-end justify-center w-full max-w-lg lg:max-w-none">
-            <picture>
-              <source srcSet="/profile.webp" type="image/webp" />
-              <img
-                src="/profile.png"
-                alt={personalInfo.name}
-                width={480}
-                height={480}
-                loading="eager"
-                fetchPriority="high"
-                referrerPolicy="no-referrer"
-                className="w-auto max-w-full h-[320px] sm:h-[380px] md:h-[420px] lg:h-[460px] xl:h-[480px] object-contain object-bottom filter drop-shadow-[0_15px_25px_rgba(0,0,0,0.45)] dark:drop-shadow-[0_20px_35px_rgba(0,0,0,0.75)] light:drop-shadow-[0_10px_20px_rgba(0,0,0,0.12)] select-none pointer-events-none transition-transform duration-500"
-              />
-            </picture>
-          </div>
-        </motion.div>
-
+          <span>Scroll to explore</span>
+          <span className="inline-flex items-center justify-center w-6 h-6 rounded-sm border border-[var(--border-hairline)] group-hover:border-[var(--accent-lime)] transition-colors">
+            <ArrowDown className="w-3.5 h-3.5 group-hover:translate-y-0.5 transition-transform" />
+          </span>
+        </button>
       </div>
     </section>
   );
 };
-

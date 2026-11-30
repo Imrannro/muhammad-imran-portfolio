@@ -1,199 +1,162 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, useScroll, useSpring, useReducedMotion } from 'motion/react';
+import { BrandMonogram } from './BrandMonogram';
 import { personalInfo } from '../data/portfolioData';
-import { Terminal, FileText, Menu, X, ArrowUpRight, Sun, Moon } from 'lucide-react';
-import { useTheme } from '../context/ThemeContext';
+import { SectionId, scrollToSection } from '../hooks/useActiveSection';
 
 interface NavbarProps {
-  onOpenResume: () => void;
-  onOpenTerminal: () => void;
+  activeSection: SectionId;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
+  menuTriggerRef: React.RefObject<HTMLButtonElement | null>;
+  onNavigate?: (id: SectionId) => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onOpenResume, onOpenTerminal }) => {
+const navLinks: { id: SectionId; label: string; href: string }[] = [
+  { id: 'work', label: 'Work', href: '#work' },
+  { id: 'capabilities', label: 'Capabilities', href: '#capabilities' },
+  { id: 'workflow', label: 'Process', href: '#workflow' },
+  { id: 'about', label: 'About', href: '#about' },
+  { id: 'contact', label: 'Contact', href: '#contact' },
+];
+
+export const Navbar: React.FC<NavbarProps> = ({
+  activeSection,
+  menuOpen,
+  onToggleMenu,
+  menuTriggerRef,
+  onNavigate,
+}) => {
   const [isScrolled, setIsScrolled] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { theme, toggleTheme } = useTheme();
+  const prefersReduced = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 260,
+    damping: 32,
+    restDelta: 0.001,
+  });
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const navLinks = [
-    { name: 'Projects', href: '#projects' },
-    { name: 'Stack', href: '#stack' },
-    { name: 'CI/CD Pipeline', href: '#pipeline-simulator' },
-    { name: 'Experience', href: '#experience' },
-    { name: 'About', href: '#about' },
-    { name: 'Contact', href: '#contact' },
-  ];
+  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, id: SectionId) => {
+    e.preventDefault();
+    if (onNavigate) {
+      onNavigate(id);
+    } else {
+      scrollToSection(id);
+    }
+  };
+
+  const isNavItemActive = (linkId: SectionId) => {
+    if (linkId === 'work' && activeSection === 'archive') return true;
+    if (linkId === 'about' && activeSection === 'background') return true;
+    return activeSection === linkId;
+  };
 
   return (
     <header
-      id="main-navbar"
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        isScrolled
-          ? 'bg-[#0a0a0a]/90 dark:bg-[#0a0a0a]/90 light:bg-white/90 backdrop-blur-md border-b border-[#212121] dark:border-[#212121] light:border-slate-200 py-3 shadow-sm'
-          : 'bg-[#0a0a0a]/60 dark:bg-[#0a0a0a]/60 light:bg-white/60 backdrop-blur-sm border-b border-[#212121]/50 dark:border-[#212121]/50 light:border-slate-200/60 py-4'
+      ref={headerRef}
+      className={`fixed top-0 inset-x-0 z-40 transition-[background-color,border-color,backdrop-filter] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        isScrolled || menuOpen
+          ? 'studio-glass border-b border-[var(--border-hairline)]'
+          : 'bg-transparent border-b border-transparent'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-        {/* Left: Name + Green Tag */}
+      <div
+        className={`max-w-7xl mx-auto px-4 sm:px-8 lg:px-12 flex items-center justify-between gap-4 lg:gap-8 transition-[height] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isScrolled ? 'h-[48px] md:h-16' : 'h-[50px] md:h-[74px]'
+        }`}
+      >
+        {/* Zone 1: Geometric Monogram + Single-Line Wordmark */}
         <a
-          href="#"
-          id="nav-brand-logo"
-          aria-label="Muhammad Imran - DevOps Engineer & Full-Stack Developer Portfolio Home"
-          className="flex items-center gap-2.5 group transition-opacity hover:opacity-90"
+          href="#top"
+          onClick={(e) => handleLinkClick(e, 'top')}
+          aria-label={`${personalInfo.name} — Back to top`}
+          className="group inline-flex items-center gap-2.5 sm:gap-3 min-h-[44px] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--accent-lime)] rounded-sm"
         >
-          <div className="w-8 h-8 rounded-md bg-[#121212] dark:bg-[#121212] light:bg-slate-100 border border-[#212121] dark:border-[#212121] light:border-slate-200 flex items-center justify-center text-[#22d472] dark:text-[#22d472] light:text-[#16a34a] font-mono text-sm font-semibold group-hover:border-[#22d472]/60 dark:group-hover:border-[#22d472]/60 light:group-hover:border-[#16a34a]/60 transition-colors shadow-[0_0_12px_rgba(34,212,114,0.1)]">
-            &gt;_
-          </div>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
-            <span className="font-bold text-base text-[#f2f2f2] dark:text-[#f2f2f2] light:text-slate-900 tracking-tight group-hover:text-white dark:group-hover:text-white light:group-hover:text-black transition-colors">
-              {personalInfo.name}
-            </span>
-            <span className="font-mono text-[10px] tracking-wider text-[#22d472] dark:text-[#22d472] light:text-[#16a34a] bg-[#22d472]/10 dark:bg-[#22d472]/10 light:bg-[#16a34a]/10 px-1.5 py-0.5 rounded border border-[#22d472]/20 dark:border-[#22d472]/20 light:border-[#16a34a]/20 font-medium">
-              DEVOPS · FULL-STACK
-            </span>
-          </div>
+          <BrandMonogram className="w-6 h-6 sm:w-7 sm:h-7 transition-transform duration-200 group-hover:scale-105" />
+          <span className="font-display text-[15px] sm:text-[17px] font-bold tracking-[-0.025em] text-[var(--ink-primary)] group-hover:text-[var(--accent-lime)] transition-colors">
+            {personalInfo.name}
+          </span>
         </a>
 
-        {/* Center: Desktop Nav Links */}
-        <nav className="hidden lg:flex items-center gap-7" aria-label="Main Navigation">
-          {navLinks.map((link) => (
-            <a
-              key={link.name}
-              href={link.href}
-              className="text-sm text-[#6b6b6b] dark:text-[#8e8e8e] light:text-slate-600 hover:text-[#f2f2f2] dark:hover:text-white light:hover:text-slate-950 transition-colors font-medium tracking-wide py-1 relative group"
-            >
-              {link.name}
-              <span className="absolute bottom-0 left-0 w-0 h-[2px] bg-[#22d472] dark:bg-[#22d472] light:bg-[#16a34a] transition-all duration-200 group-hover:w-full" />
-            </a>
-          ))}
+        {/* Zone 2: 5 Single-Line Navigation Links with Active Indication */}
+        <nav className="hidden md:flex items-center gap-4 lg:gap-7" aria-label="Primary Navigation">
+          {navLinks.map((link) => {
+            const active = isNavItemActive(link.id);
+            return (
+              <a
+                key={link.id}
+                href={link.href}
+                onClick={(e) => handleLinkClick(e, link.id)}
+                aria-current={active ? 'location' : undefined}
+                className={`relative py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-200 ${
+                  active
+                    ? 'text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <span>{link.label}</span>
+                {active && (
+                  <motion.span
+                    layoutId={prefersReduced ? undefined : 'navbar-active-indicator'}
+                    transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+                    className="absolute left-0 right-0 -bottom-[1px] h-[2px] bg-[var(--accent-lime)]"
+                    aria-hidden="true"
+                  />
+                )}
+              </a>
+            );
+          })}
         </nav>
 
-        {/* Right: Actions */}
-        <div className="hidden sm:flex items-center gap-3">
-          {/* Dark / Light Theme Toggle Button */}
+        {/* Zone 3: Single Primary Action (Menu Overlay Toggle) */}
+        <div className="flex items-center shrink-0">
           <button
-            id="nav-theme-toggle-btn"
-            onClick={toggleTheme}
-            className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl text-[#6b6b6b] dark:text-[#8e8e8e] light:text-slate-700 hover:text-[#22d472] dark:hover:text-[#22d472] light:hover:text-[#16a34a] bg-[#121212] dark:bg-[#121212] light:bg-slate-100 border border-[#212121] dark:border-[#212121] light:border-slate-200 hover:border-[#22d472]/40 dark:hover:border-[#22d472]/40 light:hover:border-[#16a34a]/40 transition-all cursor-pointer"
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
+            ref={menuTriggerRef}
+            type="button"
+            onClick={onToggleMenu}
+            aria-expanded={menuOpen}
+            aria-controls="navigation-overlay"
+            aria-label={menuOpen ? 'Close full-screen navigation menu' : 'Open navigation menu'}
+            className={`group inline-flex items-center gap-2 sm:gap-2.5 px-3 sm:px-3.5 py-2 min-h-[44px] rounded-sm border text-xs font-mono uppercase tracking-wider font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              menuOpen
+                ? 'border-[var(--accent-lime)] bg-[var(--accent-lime)] text-[var(--accent-lime-ink)]'
+                : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent-lime)] hover:text-[var(--accent-lime)]'
+            }`}
           >
-            {theme === 'dark' ? (
-              <Sun className="w-4 h-4 text-amber-400" />
-            ) : (
-              <Moon className="w-4 h-4 text-slate-700" />
-            )}
-          </button>
-
-          {/* Terminal Console quick trigger */}
-          <button
-            id="nav-terminal-btn"
-            onClick={onOpenTerminal}
-            aria-label="Open CI/CD Pipeline Simulator interactive CLI terminal"
-            className="flex items-center gap-1.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-mono text-[#6b6b6b] dark:text-[#8e8e8e] light:text-slate-700 hover:text-[#22d472] dark:hover:text-[#22d472] light:hover:text-[#16a34a] bg-[#121212] dark:bg-[#121212] light:bg-slate-100 border border-[#212121] dark:border-[#212121] light:border-slate-200 hover:border-[#22d472]/40 dark:hover:border-[#22d472]/40 light:hover:border-[#16a34a]/40 transition-all cursor-pointer font-semibold"
-            title="Open Interactive Terminal"
-          >
-            <Terminal className="w-3.5 h-3.5 text-[#22d472] dark:text-[#22d472] light:text-[#16a34a]" />
-            <span>CLI</span>
-          </button>
-
-          {/* Resume View trigger */}
-          <button
-            id="nav-resume-btn"
-            onClick={onOpenResume}
-            aria-label="Open full CV and Resume viewer"
-            className="flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-mono text-[#f2f2f2] dark:text-[#f2f2f2] light:text-slate-800 bg-[#121212] dark:bg-[#121212] light:bg-slate-100 border border-[#212121] dark:border-[#212121] light:border-slate-200 hover:border-[#22d472] dark:hover:border-[#22d472] light:hover:border-[#16a34a] hover:text-[#22d472] dark:hover:text-[#22d472] light:hover:text-[#16a34a] transition-all cursor-pointer font-semibold"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Resume</span>
-          </button>
-
-          {/* Hire Me CTA Button */}
-          <a
-            id="nav-hire-btn"
-            href="#contact"
-            aria-label="Contact Muhammad Imran for hire or project inquiries"
-            className="flex items-center gap-1 px-4 py-2.5 min-h-[44px] rounded-xl text-xs sm:text-sm font-semibold bg-[#22d472] dark:bg-[#22d472] light:bg-[#16a34a] text-[#0a0a0a] light:text-white hover:bg-[#18a355] transition-all shadow-[0_0_16px_rgba(34,212,114,0.25)] hover:shadow-[0_0_24px_rgba(34,212,114,0.4)]"
-          >
-            <span>Hire me</span>
-            <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.5]" />
-          </a>
-        </div>
-
-        {/* Mobile menu controls */}
-        <div className="flex sm:hidden items-center gap-1.5">
-          {/* Mobile Theme toggle */}
-          <button
-            onClick={toggleTheme}
-            className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] text-[#6b6b6b] dark:text-[#6b6b6b] light:text-slate-700 bg-[#121212] dark:bg-[#121212] light:bg-slate-100 border border-[#212121] dark:border-[#212121] light:border-slate-200 rounded-xl cursor-pointer"
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-          >
-            {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}
-          </button>
-
-          <button
-            id="nav-mobile-terminal-btn"
-            onClick={onOpenTerminal}
-            className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] text-[#22d472] dark:text-[#22d472] light:text-[#16a34a] bg-[#121212] dark:bg-[#121212] light:bg-slate-100 border border-[#212121] dark:border-[#212121] light:border-slate-200 rounded-xl cursor-pointer"
-            aria-label="Open CI/CD Pipeline Simulator interactive terminal"
-          >
-            <Terminal className="w-4 h-4" />
-          </button>
-
-          <button
-            id="nav-mobile-menu-btn"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] text-[#f2f2f2] dark:text-[#f2f2f2] light:text-slate-800 hover:text-[#22d472] dark:hover:text-[#22d472] light:hover:text-[#16a34a] bg-[#121212] dark:bg-[#121212] light:bg-slate-100 border border-[#212121] dark:border-[#212121] light:border-slate-200 rounded-xl transition-colors cursor-pointer"
-            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <span className="relative flex flex-col justify-center gap-[5px] w-4 h-3" aria-hidden="true">
+              <span
+                className={`h-[1.5px] w-4 bg-current transition-transform duration-200 origin-center ${
+                  menuOpen ? 'translate-y-[3.25px] rotate-45' : ''
+                }`}
+              />
+              <span
+                className={`h-[1.5px] bg-current transition-all duration-200 origin-center ${
+                  menuOpen ? 'w-4 -translate-y-[3.25px] -rotate-45' : 'w-2.5 ml-auto group-hover:w-4'
+                }`}
+              />
+            </span>
+            <span>{menuOpen ? 'Close' : 'Menu'}</span>
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden bg-[#0a0a0a]/95 dark:bg-[#0a0a0a]/95 light:bg-white/95 backdrop-blur-xl border-b border-[#212121] dark:border-[#212121] light:border-slate-200 px-4 pt-3 pb-6 space-y-3">
-          <div className="grid grid-cols-2 gap-2 pb-3 border-b border-[#212121] dark:border-[#212121] light:border-slate-200">
-            {navLinks.map((link) => (
-              <a
-                key={link.name}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="text-xs text-[#6b6b6b] dark:text-[#6b6b6b] light:text-slate-600 hover:text-[#22d472] dark:hover:text-[#22d472] light:hover:text-[#16a34a] py-2 px-2 rounded hover:bg-[#121212] dark:hover:bg-[#121212] light:hover:bg-slate-100 transition-colors"
-              >
-                {link.name}
-              </a>
-            ))}
-          </div>
-
-          <div className="flex flex-col gap-2.5 pt-2">
-            <button
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onOpenResume();
-              }}
-              className="flex items-center justify-center gap-2 w-full py-2 text-xs font-mono text-[#f2f2f2] dark:text-[#f2f2f2] light:text-slate-800 bg-[#121212] dark:bg-[#121212] light:bg-slate-100 border border-[#212121] dark:border-[#212121] light:border-slate-200 rounded-md"
-            >
-              <FileText className="w-4 h-4 text-[#22d472] dark:text-[#22d472] light:text-[#16a34a]" />
-              <span>View Full CV / Resume</span>
-            </button>
-            <a
-              href="#contact"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-center gap-1.5 w-full py-2.5 text-xs font-semibold bg-[#22d472] dark:bg-[#22d472] light:bg-[#16a34a] text-[#0a0a0a] light:text-white rounded-md"
-            >
-              <span>Get in Touch → Hire Me</span>
-            </a>
-          </div>
-        </div>
-      )}
+      {/* Scroll-linked hairline reading progress bar (desktop only for peak mobile FPS) */}
+      <motion.div
+        aria-hidden="true"
+        className="hidden md:block h-[1px] bg-[var(--accent-lime)] origin-left pointer-events-none"
+        style={{
+          scaleX: prefersReduced ? scrollYProgress : smoothProgress,
+          opacity: isScrolled && !menuOpen ? 0.85 : 0,
+        }}
+      />
     </header>
   );
 };

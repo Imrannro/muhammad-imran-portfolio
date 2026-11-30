@@ -1,67 +1,118 @@
-export interface Project {
+export type ProjectDomain = 'Business & Enterprise' | 'Editorial & Interactive';
+
+export type PreviewShowcaseLayout =
+  | 'browser-companion'
+  | 'monitor-stand'
+  | 'editorial-spread'
+  | 'mobile-showcase'
+  | 'browser-layered';
+
+export interface ProjectPreviewSpec {
+  kind: 'screenshot';
+  layout: PreviewShowcaseLayout;
+  accentHex: string;
+  imageSrc: string;
+  imageWebp: string;
+  imageWidth: number;
+  imageHeight: number;
+  imageAlt: string;
+  mobileImageSrc: string;
+  mobileImageWebp: string;
+  mobileImageAlt: string;
+  urlLabel: string;
+  caption: string;
+  supportsLiveEmbed: boolean;
+}
+
+export interface CaseStudy {
+  id: string;
+  index: string;
+  title: string;
+  subtitle: string;
+  domain: ProjectDomain;
+  scope: string;
+  summary: string;
+  roleSummary: string;
+  context: string;
+  architectureNotes: string;
+  highlights: string[];
+  responsibilities: string[];
+  stack: string[];
+  preview: ProjectPreviewSpec;
+  visibility: 'public' | 'private';
+  repoUrl?: string;
+  liveUrl?: string;
+}
+
+export interface ArchiveProject {
   id: string;
   title: string;
   category: string;
-  tag: string;
-  shortDesc: string;
-  fullDesc: string;
-  tech: string[];
-  metrics: { label: string; value: string }[];
-  highlights: string[];
-  githubUrl: string;
+  summary: string;
+  stack: string[];
+  repoUrl: string;
   liveUrl?: string;
-  type: 'DevOps' | 'Full-Stack' | 'Game/3D';
-  architectureSnippet?: string;
-  badgeText: string;
 }
 
-export interface TechItem {
+export interface CapabilityTechNode {
+  id: string;
   name: string;
-  category: 'devops' | 'containers' | 'backend' | 'frontend' | 'security' | 'tools';
-  level: number; // 1-100
-  experience: string;
-  iconName: string;
+  detail: string;
+  plainSummary: string;
+  howApplied: string;
+  connectsTo: string[];
+  usedIn?: { label: string; targetId: string }[];
+}
+
+export interface CapabilityGroup {
+  id: 'frontend' | 'backend' | 'devops' | 'business' | 'ai-engineering';
+  step: string;
+  title: string;
+  shortLabel: string;
+  summary: string;
+  items: CapabilityTechNode[];
+}
+
+export interface WorkflowStage {
+  id: string;
+  step: string;
+  title: string;
+  subtitle: string;
   description: string;
+  practices: string[];
+  artifactLabel: string;
+  artifactLines: string[];
 }
 
 export interface ExperienceItem {
   role: string;
-  company: string;
+  organization: string;
   location: string;
   period: string;
   type: string;
+  narrative: string;
   points: string[];
-  skills: string[];
+  stack: string[];
+}
+
+export interface PhilosophyPrinciple {
+  numeral: string;
+  title: string;
+  statement: string;
 }
 
 export interface EducationItem {
   degree: string;
   institution: string;
   period: string;
-  grade?: string;
-  courses: string[];
+  standing?: string;
+  coursework: string[];
 }
 
-export interface Certification {
+export interface CertificationItem {
   title: string;
   issuer: string;
   issueDate: string;
   credentialId: string;
   topics: string[];
-  verifyUrl?: string;
-}
-
-export interface GitHubStats {
-  stars: number;
-  repos: number;
-  contributions: number;
-  successRate: string;
-  activeWorkflows: number;
-}
-
-export interface Testimonial {
-  quote: string;
-  author: string;
-  role: string;
-  avatarInitials: string;
 }
