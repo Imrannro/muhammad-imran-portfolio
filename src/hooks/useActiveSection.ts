@@ -1,71 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 
-export type SectionId =
-  | 'top'
-  | 'work'
-  | 'archive'
-  | 'capabilities'
-  | 'workflow'
-  | 'about'
-  | 'background'
-  | 'contact';
+export type SectionId = 'top' | 'work' | 'about' | 'experience' | 'contact';
 
-export interface NavSectionMeta {
-  id: SectionId;
-  index: string;
-  label: string;
-  description: string;
-}
-
-export const PORTFOLIO_SECTIONS: NavSectionMeta[] = [
-  {
-    id: 'top',
-    index: '00',
-    label: 'Overview',
-    description: 'Introduction & dimensional centerpiece',
-  },
-  {
-    id: 'work',
-    index: '01',
-    label: 'Work',
-    description: 'Five verified production web deployments',
-  },
-  {
-    id: 'archive',
-    index: '01.B',
-    label: 'Archive',
-    description: 'Public repositories & secondary builds',
-  },
-  {
-    id: 'capabilities',
-    index: '02',
-    label: 'Capabilities',
-    description: 'Interactive technical ecosystem & stack',
-  },
-  {
-    id: 'workflow',
-    index: '03',
-    label: 'Process',
-    description: 'From domain modeling to container ops',
-  },
-  {
-    id: 'about',
-    index: '04',
-    label: 'About',
-    description: 'Personal profile & engineering philosophy',
-  },
-  {
-    id: 'background',
-    index: '04.B',
-    label: 'Experience',
-    description: 'Liberu, Syntho, NUML & verified credentials',
-  },
-  {
-    id: 'contact',
-    index: '05',
-    label: 'Contact',
-    description: 'Direct inquiry & availability channels',
-  },
+export const NAV_SECTIONS: { id: SectionId; label: string }[] = [
+  { id: 'work', label: 'Work' },
+  { id: 'about', label: 'About' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'contact', label: 'Contact' },
 ];
 
 export const scrollToSection = (id: SectionId | string) => {
@@ -95,7 +36,7 @@ export const useActiveSection = (): SectionId => {
 
   const evaluateScroll = useCallback(() => {
     const scrollY = window.scrollY;
-    if (scrollY < 140) {
+    if (scrollY < 120) {
       setActiveSection('top');
       return;
     }
@@ -107,11 +48,10 @@ export const useActiveSection = (): SectionId => {
       return;
     }
 
-    const probeOffset = Math.min(window.innerHeight * 0.34, 280);
+    const probeOffset = Math.min(window.innerHeight * 0.35, 260);
     let current: SectionId = 'top';
 
-    for (const sec of PORTFOLIO_SECTIONS) {
-      if (sec.id === 'top') continue;
+    for (const sec of NAV_SECTIONS) {
       const el = document.getElementById(sec.id);
       if (!el) continue;
       const rect = el.getBoundingClientRect();

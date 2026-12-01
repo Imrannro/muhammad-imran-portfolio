@@ -1,625 +1,488 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  motion,
-  useReducedMotion,
-} from 'motion/react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  ExternalLink,
-  Lock,
-  Github,
-} from 'lucide-react';
-import { caseStudiesData } from '../data/portfolioData';
-import { CaseStudy, ProjectDomain } from '../types';
-import {
-  InlineSpecList,
-  MaskedLine,
-  ParallaxNumeral,
-  STUDIO_EASE,
-} from './ui/DesignPrimitives';
-import { ProjectPreview } from './ProjectPreview';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { selectedProjects, publicRepositories, personalInfo } from '../data/portfolioData';
+import { ProjectItem } from '../types';
+import { GitHubIcon } from './ui/SocialIcons';
+import { Reveal } from './ui/Reveal';
 
 interface SelectedWorkProps {
-  onSelectCaseStudy: (study: CaseStudy) => void;
+  onSelectProject: (project: ProjectItem) => void;
 }
 
-type FilterOption = 'All' | ProjectDomain;
-type ViewMode = 'spreads' | 'horizontal';
+interface ProjectShowcaseCardProps {
+  project: ProjectItem;
+  indexNumber: number;
+  priority?: boolean;
+  wideHorizontal?: boolean;
+  onSelect: (project: ProjectItem) => void;
+  onFocusIndex: (index: number) => void;
+}
 
-const FILTER_ORDER: Record<FilterOption, number> = {
-  All: 0,
-  'Business & Enterprise': 1,
-  'Editorial & Interactive': 2,
-};
-
-export const SelectedWork: React.FC<SelectedWorkProps> = ({ onSelectCaseStudy }) => {
-  const [filter, setFilter] = useState<FilterOption>('All');
-  const [filterDirection, setFilterDirection] = useState(1);
-  const [viewMode, setViewMode] = useState<ViewMode>('spreads');
-  const [activeSlideIdx, setActiveSlideIdx] = useState(0);
-  const [slideDirection, setSlideDirection] = useState(1);
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
-  );
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const pointerDragRef = useRef<{ x: number; y: number } | null>(null);
-  const prefersReduced = useReducedMotion();
+const ProjectShowcaseCard: React.FC<ProjectShowcaseCardProps> = ({
+  project,
+  indexNumber,
+  priority = false,
+  wideHorizontal = false,
+  onSelect,
+  onFocusIndex,
+}) => {
+  const [failed, setFailed] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
+  const rafRef = useRef<number>(0);
+  const pendingCoords = useRef<{ x: number; y: number; nx: number; ny: number } | null>(null);
+  const indexLabel = `0${indexNumber}`;
 
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const update = () => setIsDesktop(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    return () => {
+      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    };
   }, []);
 
-  const filterOptions: FilterOption[] = [
-    'All',
-    'Business & Enterprise',
-    'Editorial & Interactive',
-  ];
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'touch') return;
+      const node = cardRef.current;
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
 
-  const visibleStudies =
-    filter === 'All'
-      ? caseStudiesData
-      : caseStudiesData.filter((item) => item.domain === filter);
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const nx = Math.max(-1, Math.min(1, (x / rect.width - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, (y / rect.height - 0.5) * 2));
 
-  const safeSlideIdx = Math.min(activeSlideIdx, Math.max(0, visibleStudies.length - 1));
-  const currentSlide = visibleStudies[safeSlideIdx];
+      pendingCoords.current = { x, y, nx, ny };
 
-  const handleFilterChange = (option: FilterOption) => {
-    if (option === filter) return;
-    setFilterDirection(FILTER_ORDER[option] >= FILTER_ORDER[filter] ? 1 : -1);
-    setFilter(option);
-    setActiveSlideIdx(0);
-    setSlideDirection(1);
-  };
+      if (!rafRef.current) {
+        rafRef.current = window.requestAnimationFrame(() => {
+          rafRef.current = 0;
+          const coords = pendingCoords.current;
+          const target = cardRef.current;
+          if (!coords || !target) return;
 
-  const goToSlide = (nextIdx: number) => {
-    if (visibleStudies.length <= 1) return;
-    const wrapped = (nextIdx + visibleStudies.length) % visibleStudies.length;
-    setSlideDirection(nextIdx >= safeSlideIdx ? 1 : -1);
-    setActiveSlideIdx(wrapped);
-  };
+          const maxTiltX = wideHorizontal ? 1.6 : 2.2;
+          const maxTiltY = wideHorizontal ? 1.8 : 2.4;
+          const tiltX = (-coords.ny * maxTiltX).toFixed(3);
+          const tiltY = (coords.nx * maxTiltY).toFixed(3);
 
-  const handleHorizontalKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (viewMode !== 'horizontal') return;
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      goToSlide(safeSlideIdx + 1);
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      goToSlide(safeSlideIdx - 1);
+          target.style.setProperty('--spot-x', `${coords.x}px`);
+          target.style.setProperty('--spot-y', `${coords.y}px`);
+          target.style.setProperty('--tilt-x', `${tiltX}deg`);
+          target.style.setProperty('--tilt-y', `${tiltY}deg`);
+          target.style.setProperty('--parallax-x', coords.nx.toFixed(3));
+          target.style.setProperty('--parallax-y', coords.ny.toFixed(3));
+          target.setAttribute('data-spot-active', 'true');
+        });
+      }
+    },
+    [wideHorizontal]
+  );
+
+  const handlePointerLeave = useCallback(() => {
+    if (rafRef.current) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
     }
-  };
+    pendingCoords.current = null;
+    const target = cardRef.current;
+    if (!target) return;
+    target.removeAttribute('data-spot-active');
+    target.style.setProperty('--tilt-x', '0deg');
+    target.style.setProperty('--tilt-y', '0deg');
+    target.style.setProperty('--parallax-x', '0');
+    target.style.setProperty('--parallax-y', '0');
+  }, []);
 
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    const touch = e.touches[0];
-    if (!touch) return;
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
-  };
+  if (wideHorizontal) {
+    return (
+      <article
+        ref={cardRef}
+        onMouseEnter={() => onFocusIndex(indexNumber)}
+        onFocus={() => onFocusIndex(indexNumber)}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={handlePointerLeave}
+        className="project-card group rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+      >
+        <button
+          type="button"
+          onClick={() => onSelect(project)}
+          aria-label={`Inspect ${project.title} project details`}
+          className="lg:col-span-7 relative z-10 aspect-[16/10] lg:aspect-auto lg:min-h-[360px] w-full overflow-hidden bg-[#141712] text-left cursor-pointer"
+        >
+          {failed ? (
+            <div className="w-full h-full min-h-[240px] flex flex-col items-center justify-center p-6 text-center">
+              <span className="font-display text-lg font-bold text-[var(--ink-primary)]">
+                {project.title}
+              </span>
+              <span className="editorial-label mt-1.5">{project.category}</span>
+            </div>
+          ) : (
+            <picture>
+              <source srcSet={project.imageWebp} type="image/webp" />
+              <img
+                src={project.imageSrc}
+                alt={project.imageAlt}
+                width={project.imageWidth}
+                height={project.imageHeight}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setFailed(true)}
+                className="project-card-media-parallax w-full h-full object-cover object-top"
+              />
+            </picture>
+          )}
+        </button>
 
-  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    const start = touchStartRef.current;
-    touchStartRef.current = null;
-    if (!start || viewMode !== 'horizontal') return;
-    const touch = e.changedTouches[0];
-    if (!touch) return;
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      if (dx < 0) goToSlide(safeSlideIdx + 1);
-      else goToSlide(safeSlideIdx - 1);
-    }
-  };
+        <div className="relative z-10 lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between gap-6 border-t lg:border-t-0 lg:border-l border-[var(--border-hairline)]">
+          <div className="space-y-3">
+            <div className="editorial-label flex items-center gap-2">
+              <span className="text-[var(--accent)] tabular-nums">{indexLabel}</span>
+              <span aria-hidden="true">/</span>
+              <span className="text-[var(--ink-muted)]">{project.category}</span>
+            </div>
+            <h3 className="font-display text-xl sm:text-[1.65rem] font-bold tracking-[-0.02em] leading-[1.15] text-[var(--ink-primary)]">
+              {project.title}
+            </h3>
+            <p className="text-[14.5px] sm:text-[15px] text-[var(--ink-secondary)] leading-[1.65]">
+              {project.summary}
+            </p>
+          </div>
 
-  const handleGalleryPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (viewMode !== 'horizontal' || e.pointerType !== 'mouse' || e.button !== 0) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('a, button, input, textarea, iframe, [role="tab"]')) return;
-    pointerDragRef.current = { x: e.clientX, y: e.clientY };
-  };
+          <div className="space-y-4">
+            <p className="font-mono text-[11.5px] text-[var(--ink-muted)]">
+              {project.stack.join(' · ')}
+            </p>
 
-  const handleGalleryPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    const start = pointerDragRef.current;
-    pointerDragRef.current = null;
-    if (!start || viewMode !== 'horizontal' || e.pointerType !== 'mouse') return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
-    if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      window.getSelection()?.removeAllRanges();
-      if (dx < 0) goToSlide(safeSlideIdx + 1);
-      else goToSlide(safeSlideIdx - 1);
-    }
-  };
+            <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-4">
+              <div className="flex items-center gap-5">
+                {project.liveUrl && (
+                  <a
+                    href={project.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group/live editorial-link py-1 min-h-[40px] text-[13.5px] font-medium text-[var(--ink-primary)] whitespace-nowrap"
+                  >
+                    <span>Live Preview</span>
+                    <ArrowUpRight
+                      className="w-3.5 h-3.5 transition-transform duration-200 group-hover/live:translate-x-0.5 group-hover/live:-translate-y-0.5"
+                      aria-hidden="true"
+                    />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onSelect(project)}
+                  className="py-1 min-h-[40px] text-[13px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Details
+                </button>
+              </div>
 
-  const enableDesktopMotion = isDesktop && !prefersReduced;
+              <button
+                type="button"
+                onClick={() => onSelect(project)}
+                aria-label={`Open ${project.title} case notes`}
+                className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[var(--ink-primary)] group-hover:border-[var(--accent)] group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-ink)] transition-colors duration-200 cursor-pointer shrink-0"
+              >
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Cursor-tracking spotlight & 1px border glint */}
+        <div aria-hidden="true" className="project-card-spotlight z-20" />
+        <div aria-hidden="true" className="project-card-border-glow z-20" />
+      </article>
+    );
+  }
+
+  return (
+    <article
+      ref={cardRef}
+      onMouseEnter={() => onFocusIndex(indexNumber)}
+      onFocus={() => onFocusIndex(indexNumber)}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className="project-card group h-full flex flex-col rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] overflow-hidden"
+    >
+      {/* Unobstructed Real Project Screenshot with Aligned Desktop Row Height */}
+      <button
+        type="button"
+        onClick={() => onSelect(project)}
+        aria-label={`Inspect ${project.title} project details`}
+        className="relative z-10 aspect-[16/10] lg:aspect-auto lg:h-[330px] xl:h-[365px] w-full overflow-hidden bg-[#141712] text-left cursor-pointer block shrink-0"
+      >
+        {failed ? (
+          <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center">
+            <span className="font-display text-lg font-bold text-[var(--ink-primary)]">
+              {project.title}
+            </span>
+            <span className="editorial-label mt-1.5">{project.category}</span>
+          </div>
+        ) : (
+          <picture>
+            <source srcSet={project.imageWebp} type="image/webp" />
+            <img
+              src={project.imageSrc}
+              alt={project.imageAlt}
+              width={project.imageWidth}
+              height={project.imageHeight}
+              loading={priority ? 'eager' : 'lazy'}
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setFailed(true)}
+              className="project-card-media-parallax w-full h-full object-cover object-top"
+            />
+          </picture>
+        )}
+      </button>
+
+      {/* Dark Obsidian Editorial Metadata Deck */}
+      <div className="relative z-10 flex-1 p-5 sm:p-6 border-t border-[var(--border-hairline)] flex flex-col justify-between gap-5">
+        <div className="space-y-2">
+          <div className="editorial-label flex items-center gap-2">
+            <span className="text-[var(--accent)] tabular-nums">{indexLabel}</span>
+            <span aria-hidden="true">/</span>
+            <span className="text-[var(--ink-muted)] truncate">{project.category}</span>
+          </div>
+          <h3 className="font-display text-lg sm:text-[1.35rem] font-bold tracking-[-0.02em] leading-[1.2] text-[var(--ink-primary)]">
+            {project.title}
+          </h3>
+          <p className="text-[14px] sm:text-[14.5px] text-[var(--ink-secondary)] leading-[1.6]">
+            {project.summary}
+          </p>
+        </div>
+
+        <div className="space-y-3.5">
+          <p className="font-mono text-[11.5px] text-[var(--ink-muted)]">
+            {project.stack.join(' · ')}
+          </p>
+
+          <div className="pt-3 border-t border-[var(--border-hairline)] flex items-center justify-between gap-4">
+            <div className="flex items-center gap-5">
+              {project.liveUrl && (
+                <a
+                  href={project.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group/live editorial-link py-1 min-h-[40px] text-[13.5px] font-medium text-[var(--ink-primary)] whitespace-nowrap"
+                >
+                  <span>Live Preview</span>
+                  <ArrowUpRight
+                    className="w-3.5 h-3.5 transition-transform duration-200 group-hover/live:translate-x-0.5 group-hover/live:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => onSelect(project)}
+                className="py-1 min-h-[40px] text-[13px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Notes
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onSelect(project)}
+              aria-label={`Open ${project.title} project notes`}
+              className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[var(--ink-primary)] group-hover:border-[var(--accent)] group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-ink)] transition-colors duration-200 cursor-pointer shrink-0"
+            >
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Cursor-tracking spotlight & 1px border glint */}
+      <div aria-hidden="true" className="project-card-spotlight z-20" />
+      <div aria-hidden="true" className="project-card-border-glow z-20" />
+    </article>
+  );
+};
+
+export const SelectedWork: React.FC<SelectedWorkProps> = ({ onSelectProject }) => {
+  const [activeIndex, setActiveIndex] = useState(1);
+  const [p1, p2, p3, p4, p5] = selectedProjects;
 
   return (
     <section
       id="work"
-      className="relative py-14 sm:py-24 lg:py-28 px-4 sm:px-8 lg:px-12 max-w-7xl mx-auto border-t border-[var(--border-hairline)]"
+      aria-labelledby="work-heading"
+      className="py-16 sm:py-24 lg:py-28 px-5 sm:px-8 lg:px-10"
     >
-      {/* Clipped Architectural Numeral Backdrop */}
-      <ParallaxNumeral
-        numeral="01"
-        range={[-22, 22]}
-        className="hidden lg:block absolute right-4 xl:right-8 top-10 font-display text-[13rem] xl:text-[17rem] font-extrabold leading-none tracking-[-0.06em] editorial-stroke-numeral"
-      />
-
-      {/* Asymmetrical Editorial Chapter Opener */}
-      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-10 items-end mb-9 sm:mb-14">
-        <div className="lg:col-span-8 space-y-2.5 sm:space-y-4">
-          <div className="flex items-center gap-2.5 sm:gap-3 text-xs font-mono text-[var(--ink-muted)] tabular-nums">
-            <span className="text-[var(--accent-lime)]">01</span>
-            <span aria-hidden="true">/</span>
-            <span>Selected Work</span>
+      <div className="max-w-[1240px] mx-auto space-y-12 sm:space-y-16">
+        {/* Bold Split Section Header */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-8 items-end">
+          <div className="md:col-span-7 space-y-3">
+            <h2
+              id="work-heading"
+              className="font-display text-[clamp(2rem,4.6vw,3.35rem)] font-extrabold uppercase tracking-[-0.03em] leading-[0.96]"
+            >
+              <span className="block text-[var(--ink-primary)]">Selected</span>
+              <span className="block text-[var(--accent)]">Projects</span>
+            </h2>
+            <p className="text-[14.5px] sm:text-[15.5px] text-[var(--ink-secondary)] leading-[1.6] max-w-[42ch]">
+              Real projects. Real solutions. Built with modern technologies.
+            </p>
           </div>
 
-          <h2 className="font-display text-[1.85rem] sm:text-5xl lg:text-[3.75rem] xl:text-[4.5rem] tracking-[-0.035em] leading-[0.96] text-[var(--ink-primary)] text-balance">
-            <MaskedLine className="font-medium text-[var(--ink-secondary)]">
-              Production software
-            </MaskedLine>
-            <MaskedLine
-              delay={0.06}
-              className="font-extrabold text-[var(--ink-primary)] lg:pl-10"
-            >
-              and web applications<span className="text-[var(--accent-lime)]">.</span>
-            </MaskedLine>
-          </h2>
-        </div>
-
-        <div className="lg:col-span-4 lg:pb-1 space-y-2">
-          <p className="text-sm sm:text-[15px] text-[var(--ink-secondary)] leading-[1.65] max-w-md lg:ml-auto">
-            Five live web applications built across business operations, investor reporting, and editorial storefronts.
-          </p>
-          <div className="hidden lg:block font-mono text-[11px] text-[var(--ink-muted)] lg:text-right tabular-nums">
-            Index 01—05 · Live Deployments
-          </div>
-        </div>
-      </div>
-
-      {/* Filter, View Mode Switcher & Quick Index Strip */}
-      <div className="mb-10 sm:mb-14 space-y-4 pb-5 border-b border-[var(--border-hairline)]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-          <div
-            role="tablist"
-            aria-label="Filter featured projects"
-            className="flex items-center overflow-x-auto no-scrollbar max-w-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 rounded-sm self-start"
-          >
-            {filterOptions.map((option) => {
-              const active = filter === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => handleFilterChange(option)}
-                  className={`px-3 sm:px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-sm text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] font-semibold'
-                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {option}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Exhibition View Switcher */}
-          <div
-            role="tablist"
-            aria-label="Project exhibition layout"
-            className="grid grid-cols-2 sm:inline-flex items-center border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 rounded-sm w-full sm:w-auto"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'spreads'}
-              onClick={() => setViewMode('spreads')}
-              className={`px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-sm font-mono text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                viewMode === 'spreads'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--accent-lime)] border border-[var(--border-strong)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] border border-transparent'
-              }`}
-            >
-              Scroll Spreads
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === 'horizontal'}
-              onClick={() => setViewMode('horizontal')}
-              className={`px-3.5 py-2 min-h-[44px] sm:min-h-[40px] rounded-sm font-mono text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                viewMode === 'horizontal'
-                  ? 'bg-[var(--bg-elevated)] text-[var(--accent-lime)] border border-[var(--border-strong)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] border border-transparent'
-              }`}
-            >
-              Horizontal Gallery
-            </button>
+          <div className="md:col-span-5 flex items-center md:justify-end gap-4">
+            <span
+              aria-hidden="true"
+              className="h-[2px] w-12 bg-[var(--accent)]"
+            />
+            <span className="font-mono text-[13px] tabular-nums tracking-[0.14em] text-[var(--ink-primary)]">
+              0{activeIndex}{' '}
+              <span className="text-[var(--ink-muted)]">/ 0{selectedProjects.length}</span>
+            </span>
           </div>
         </div>
 
-        {/* Project Index Strip (Single-row scrollable on mobile) */}
-        <div className="flex items-center overflow-x-auto no-scrollbar gap-4 sm:flex-wrap font-mono text-xs text-[var(--ink-muted)]">
-          {visibleStudies.map((study, idx) =>
-            viewMode === 'horizontal' ? (
-              <button
-                key={study.id}
-                type="button"
-                onClick={() => goToSlide(idx)}
-                className={`inline-flex items-center min-h-[40px] py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  idx === safeSlideIdx
-                    ? 'text-[var(--accent-lime)] font-semibold'
-                    : 'hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                <span className="text-[var(--accent-lime)] tabular-nums mr-1.5">
-                  {study.index}
-                </span>
-                <span>{study.title}</span>
-              </button>
-            ) : (
+        {/* Row 1: Asymmetric 7 / 5 Showcase Spread */}
+        <Reveal>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-stretch">
+            {p1 && (
+              <div className="lg:col-span-7">
+                <ProjectShowcaseCard
+                  project={p1}
+                  indexNumber={1}
+                  priority
+                  onSelect={onSelectProject}
+                  onFocusIndex={setActiveIndex}
+                />
+              </div>
+            )}
+            {p2 && (
+              <div className="lg:col-span-5">
+                <ProjectShowcaseCard
+                  project={p2}
+                  indexNumber={2}
+                  priority
+                  onSelect={onSelectProject}
+                  onFocusIndex={setActiveIndex}
+                />
+              </div>
+            )}
+          </div>
+        </Reveal>
+
+        {/* Row 2: Alternating Asymmetric 5 / 7 Spread */}
+        <Reveal>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-stretch">
+            {p3 && (
+              <div className="lg:col-span-5">
+                <ProjectShowcaseCard
+                  project={p3}
+                  indexNumber={3}
+                  onSelect={onSelectProject}
+                  onFocusIndex={setActiveIndex}
+                />
+              </div>
+            )}
+            {p4 && (
+              <div className="lg:col-span-7">
+                <ProjectShowcaseCard
+                  project={p4}
+                  indexNumber={4}
+                  onSelect={onSelectProject}
+                  onFocusIndex={setActiveIndex}
+                />
+              </div>
+            )}
+          </div>
+        </Reveal>
+
+        {/* Row 3: Full-Width Horizontal Editorial Feature */}
+        {p5 && (
+          <Reveal>
+            <ProjectShowcaseCard
+              project={p5}
+              indexNumber={5}
+              wideHorizontal
+              onSelect={onSelectProject}
+              onFocusIndex={setActiveIndex}
+            />
+          </Reveal>
+        )}
+
+        {/* Public Open-Source Repositories Ledger */}
+        <Reveal>
+          <div className="pt-10 sm:pt-14 border-t border-[var(--border-hairline)] space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="space-y-1.5">
+                <p className="editorial-label text-[var(--accent)]">Open Source</p>
+                <h3 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+                  Public Repositories
+                </h3>
+              </div>
+
               <a
-                key={study.id}
-                href={`#project-${study.id}`}
-                className="inline-flex items-center min-h-[40px] py-1 hover:text-[var(--accent-lime)] transition-colors whitespace-nowrap shrink-0"
+                href={personalInfo.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group editorial-link py-1 text-sm text-[var(--ink-secondary)] hover:text-[var(--accent)] w-fit"
               >
-                <span className="text-[var(--accent-lime)] tabular-nums mr-1.5">
-                  {study.index}
-                </span>
-                <span>{study.title}</span>
+                <GitHubIcon className="w-3.5 h-3.5" />
+                <span>{personalInfo.githubHandle}</span>
+                <ArrowUpRight
+                  className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden="true"
+                />
               </a>
-            )
-          )}
-        </div>
-      </div>
-
-      {viewMode === 'spreads' ? (
-        /* Mode A: Preview-First on Mobile, Asymmetrical Editorial Spreads on Desktop */
-        <motion.div
-          key={filter}
-          initial={
-            prefersReduced
-              ? false
-              : { opacity: 0, x: filterDirection * 14, y: 6 }
-          }
-          animate={{ opacity: 1, x: 0, y: 0 }}
-          transition={{ duration: 0.24, ease: STUDIO_EASE }}
-          className="space-y-14 sm:space-y-20 lg:space-y-28"
-        >
-          {visibleStudies.map((study, idx) => {
-            const mediaOnRight = idx % 2 === 0;
-
-            return (
-              <motion.article
-                key={study.id}
-                id={`project-${study.id}`}
-                initial={enableDesktopMotion ? { opacity: 0, y: 12, scale: 0.994 } : false}
-                animate={!enableDesktopMotion ? { opacity: 1, y: 0, scale: 1 } : undefined}
-                whileInView={enableDesktopMotion ? { opacity: 1, y: 0, scale: 1 } : undefined}
-                viewport={{ once: true, amount: 0.12 }}
-                transition={{ duration: 0.34, ease: STUDIO_EASE }}
-                className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-12 items-center pb-10 sm:pb-0 border-b border-[var(--border-hairline)] sm:border-b-0 last:pb-0 last:border-b-0"
-              >
-                {/* Visual Showcase Composition (First on mobile, alternating on desktop) */}
-                <div
-                  className={`order-1 lg:col-span-7 ${
-                    mediaOnRight ? 'lg:order-2' : 'lg:order-1'
-                  }`}
-                >
-                  <ProjectPreview
-                    title={study.title}
-                    subtitle={study.subtitle}
-                    index={study.index}
-                    liveUrl={study.liveUrl}
-                    preview={study.preview}
-                    onInspect={() => onSelectCaseStudy(study)}
-                  />
-                </div>
-
-                {/* Narrative Column (Second on mobile, alternating on desktop) */}
-                <div
-                  className={`order-2 lg:col-span-5 space-y-4 sm:space-y-5 ${
-                    mediaOnRight ? 'lg:order-1' : 'lg:order-2'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] sm:text-xs text-[var(--ink-muted)]">
-                    <span className="text-[var(--accent-lime)] text-xs sm:text-sm font-semibold tabular-nums">
-                      {study.index}
-                    </span>
-                    <span aria-hidden="true">/</span>
-                    <span className="text-[var(--ink-primary)]">{study.domain}</span>
-                    <span className="hidden sm:inline" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="hidden sm:inline">{study.scope}</span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <h3 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] leading-[1.06] text-[var(--ink-primary)] text-balance">
-                      {study.title}
-                    </h3>
-                    <p className="text-xs sm:text-base font-medium text-[var(--ink-muted)]">
-                      {study.subtitle}
-                    </p>
-                  </div>
-
-                  <p className="text-sm sm:text-[15px] text-[var(--ink-secondary)] leading-[1.65]">
-                    {study.summary}
-                  </p>
-
-                  <div className="pt-3.5 border-t border-[var(--border-hairline)] space-y-1">
-                    <div className="font-mono text-[11px] sm:text-xs text-[var(--ink-muted)]">
-                      Role &amp; Contribution
-                    </div>
-                    <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                      {study.roleSummary}
-                    </p>
-                  </div>
-
-                  {/* Key Features */}
-                  <div className="space-y-2 pt-1">
-                    <div className="font-mono text-[11px] text-[var(--ink-muted)]">
-                      Key Features
-                    </div>
-                    <ul className="space-y-1.5">
-                      {study.highlights.map((feature) => (
-                        <li
-                          key={feature}
-                          className="flex items-start gap-2 text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed"
-                        >
-                          <Check
-                            className="w-3.5 h-3.5 text-[var(--accent-lime)] shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                          <span>{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <InlineSpecList items={study.stack} />
-
-                  <div className="pt-1 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-4">
-                    <button
-                      type="button"
-                      onClick={() => onSelectCaseStudy(study)}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-sm text-sm font-semibold bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] hover:bg-[var(--accent-lime-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <span>Case Study</span>
-                      <ArrowUpRight className="w-4 h-4" />
-                    </button>
-
-                    {study.liveUrl && (
-                      <a
-                        href={study.liveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-sm text-sm font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent-lime)] hover:text-[var(--accent-lime)] transition-colors whitespace-nowrap shrink-0"
-                      >
-                        <span>Live Site</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-
-                    {study.visibility === 'public' && study.repoUrl ? (
-                      <a
-                        href={study.repoUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="col-span-2 sm:col-span-1 inline-flex items-center gap-1.5 min-h-[44px] text-xs sm:text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--accent-lime)] transition-colors whitespace-nowrap shrink-0"
-                      >
-                        <Github className="w-4 h-4" aria-hidden="true" />
-                        <span>Repository</span>
-                      </a>
-                    ) : (
-                      <span className="col-span-2 sm:col-span-1 inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--ink-muted)] pt-1 sm:pt-0">
-                        <Lock className="w-3 h-3" aria-hidden="true" />
-                        <span>Private Source</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </motion.article>
-            );
-          })}
-        </motion.div>
-      ) : (
-        /* Mode B: Horizontal Project Gallery with Swipe & Keyboard Controls */
-        currentSlide && (
-          <div
-            data-cursor="drag"
-            onKeyDown={handleHorizontalKeyDown}
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-            onPointerDown={handleGalleryPointerDown}
-            onPointerUp={handleGalleryPointerUp}
-            tabIndex={0}
-            aria-roledescription="carousel"
-            aria-label="Featured projects horizontal gallery"
-            className="focus:outline-none space-y-5 sm:space-y-6"
-          >
-            <div className="overflow-hidden">
-              <motion.article
-                key={currentSlide.id}
-                initial={
-                  prefersReduced
-                    ? false
-                    : {
-                        x: slideDirection >= 0 ? 26 : -26,
-                        scale: 0.986,
-                        opacity: 0,
-                      }
-                }
-                animate={{ x: 0, scale: 1, opacity: 1 }}
-                transition={{ duration: 0.22, ease: STUDIO_EASE }}
-                className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-12 items-center"
-              >
-                <div className="lg:col-span-7">
-                  <ProjectPreview
-                    title={currentSlide.title}
-                    subtitle={currentSlide.subtitle}
-                    index={currentSlide.index}
-                    liveUrl={currentSlide.liveUrl}
-                    preview={currentSlide.preview}
-                    onInspect={() => onSelectCaseStudy(currentSlide)}
-                  />
-                </div>
-
-                <div className="lg:col-span-5 space-y-4 sm:space-y-5">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] sm:text-xs text-[var(--ink-muted)]">
-                    <span className="text-[var(--accent-lime)] text-xs sm:text-sm font-semibold tabular-nums">
-                      {currentSlide.index}
-                    </span>
-                    <span aria-hidden="true">/</span>
-                    <span className="text-[var(--ink-primary)]">{currentSlide.domain}</span>
-                    <span className="hidden sm:inline" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="hidden sm:inline">{currentSlide.scope}</span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <h3 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] leading-[1.06] text-[var(--ink-primary)] text-balance">
-                      {currentSlide.title}
-                    </h3>
-                    <p className="text-xs sm:text-base font-medium text-[var(--ink-muted)]">
-                      {currentSlide.subtitle}
-                    </p>
-                  </div>
-
-                  <p className="text-sm sm:text-[15px] text-[var(--ink-secondary)] leading-[1.65]">
-                    {currentSlide.summary}
-                  </p>
-
-                  <div className="pt-3.5 border-t border-[var(--border-hairline)] space-y-1">
-                    <div className="font-mono text-[11px] sm:text-xs text-[var(--ink-muted)]">
-                      Role &amp; Contribution
-                    </div>
-                    <p className="text-xs sm:text-sm text-[var(--ink-secondary)] leading-relaxed">
-                      {currentSlide.roleSummary}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 pt-1">
-                    <div className="font-mono text-[11px] text-[var(--ink-muted)]">
-                      Key Features
-                    </div>
-                    <ul className="space-y-1.5">
-                      {currentSlide.highlights.map((feature) => (
-                        <li
-                          key={feature}
-                          className="flex items-start gap-2 text-xs sm:text-[13px] text-[var(--ink-secondary)] leading-relaxed"
-                        >
-                          <Check
-                            className="w-3.5 h-3.5 text-[var(--accent-lime)] shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                          <span>{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <InlineSpecList items={currentSlide.stack} />
-
-                  <div className="pt-1 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-4">
-                    <button
-                      type="button"
-                      onClick={() => onSelectCaseStudy(currentSlide)}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-sm text-sm font-semibold bg-[var(--accent-lime)] text-[var(--accent-lime-ink)] hover:bg-[var(--accent-lime-hover)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <span>Case Study</span>
-                      <ArrowUpRight className="w-4 h-4" />
-                    </button>
-
-                    {currentSlide.liveUrl && (
-                      <a
-                        href={currentSlide.liveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-sm text-sm font-medium border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] hover:border-[var(--accent-lime)] hover:text-[var(--accent-lime)] transition-colors whitespace-nowrap shrink-0"
-                      >
-                        <span>Live Site</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </motion.article>
             </div>
 
-            {/* Horizontal Gallery Controls & Segmented Progress Rail */}
-            <div className="pt-5 border-t border-[var(--border-hairline)] space-y-4">
-              <div
-                aria-hidden="true"
-                className="grid gap-1.5"
-                style={{
-                  gridTemplateColumns: `repeat(${Math.max(visibleStudies.length, 1)}, minmax(0, 1fr))`,
-                }}
-              >
-                {visibleStudies.map((item, idx) => {
-                  const isCurrent = idx === safeSlideIdx;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      tabIndex={-1}
-                      onClick={() => goToSlide(idx)}
-                      className="group py-1.5 cursor-pointer"
+            <div className="divide-y divide-[var(--border-hairline)] border-t border-b border-[var(--border-hairline)]">
+              {publicRepositories.map((repo) => (
+                <div
+                  key={repo.id}
+                  className="py-5 px-2 -mx-2 rounded-[4px] hover:bg-white/[0.025] transition-colors grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 items-start md:items-center"
+                >
+                  <div className="md:col-span-4 space-y-1">
+                    <h4 className="font-display text-[15.5px] font-bold text-[var(--ink-primary)]">
+                      {repo.title}
+                    </h4>
+                    <p className="font-mono text-[11.5px] text-[var(--ink-muted)]">
+                      {repo.stack.join(' · ')}
+                    </p>
+                  </div>
+                  <p className="md:col-span-6 text-[14px] text-[var(--ink-secondary)] leading-[1.6]">
+                    {repo.summary}
+                  </p>
+                  <div className="md:col-span-2 flex md:justify-end items-center gap-5">
+                    {repo.liveUrl && (
+                      <a
+                        href={repo.liveUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group inline-flex items-center gap-1 min-h-[40px] text-[13.5px] text-[var(--ink-secondary)] hover:text-[var(--accent)] transition-colors whitespace-nowrap"
+                      >
+                        <span>Live</span>
+                        <ArrowUpRight
+                          className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                          aria-hidden="true"
+                        />
+                      </a>
+                    )}
+                    <a
+                      href={repo.repoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group editorial-link py-1 min-h-[40px] text-[13.5px] font-medium text-[var(--ink-primary)] whitespace-nowrap"
                     >
-                      <span
-                        className={`block h-[2px] w-full transition-colors duration-300 ${
-                          isCurrent
-                            ? 'bg-[var(--accent-lime)]'
-                            : 'bg-[var(--border-hairline)] group-hover:bg-[var(--border-strong)]'
-                        }`}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-                <div className="font-mono text-xs text-[var(--ink-muted)] tabular-nums">
-                  Project {String(safeSlideIdx + 1).padStart(2, '0')} of{' '}
-                  {String(visibleStudies.length).padStart(2, '0')}
-                  <span className="sm:hidden"> · Swipe or tap below</span>
-                  <span className="hidden sm:inline"> · Drag or use ← → keys to step</span>
+                      <GitHubIcon className="w-3.5 h-3.5" />
+                      <span>GitHub</span>
+                    </a>
+                  </div>
                 </div>
-
-                <div className="grid grid-cols-2 sm:flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => goToSlide(safeSlideIdx - 1)}
-                    aria-label="Previous project"
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono text-xs text-[var(--ink-primary)] hover:border-[var(--accent-lime)] hover:text-[var(--accent-lime)] transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                    <span>Previous</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => goToSlide(safeSlideIdx + 1)}
-                    aria-label="Next project"
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-sm border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono text-xs text-[var(--ink-primary)] hover:border-[var(--accent-lime)] hover:text-[var(--accent-lime)] transition-colors cursor-pointer"
-                  >
-                    <span>Next</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
-        )
-      )}
+        </Reveal>
+      </div>
     </section>
   );
 };

@@ -1,8 +1,8 @@
 import {
   personalInfo,
-  capabilitiesData,
+  technologyGroups,
   experienceData,
-  caseStudiesData,
+  selectedProjects,
   educationData,
   certificationsData,
 } from '../data/portfolioData';
@@ -36,10 +36,10 @@ export const downloadOfficialCvPdf = async (
     checkPageBreak(12);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
-    doc.setTextColor(15, 23, 42);
+    doc.setTextColor(20, 21, 19);
     doc.text(title, margin, y);
     y += 1.8;
-    doc.setDrawColor(203, 213, 225);
+    doc.setDrawColor(210, 210, 202);
     doc.setLineWidth(0.35);
     doc.line(margin, y, margin + contentWidth, y);
     y += 4.2;
@@ -49,7 +49,7 @@ export const downloadOfficialCvPdf = async (
     text: string,
     fontSize = 9,
     fontStyle: 'normal' | 'bold' | 'italic' = 'normal',
-    color: [number, number, number] = [51, 65, 85],
+    color: [number, number, number] = [55, 58, 53],
     lineSpacing = 4.1
   ): void => {
     doc.setFont('helvetica', fontStyle);
@@ -66,7 +66,7 @@ export const downloadOfficialCvPdf = async (
   const addBullet = (text: string, fontSize = 8.8, indent = 4, lineSpacing = 3.9): void => {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(fontSize);
-    doc.setTextColor(51, 65, 85);
+    doc.setTextColor(55, 58, 53);
 
     const lines = doc.splitTextToSize(text, contentWidth - indent);
     checkPageBreak(lines.length * lineSpacing + 0.8);
@@ -82,19 +82,19 @@ export const downloadOfficialCvPdf = async (
   // Header
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.setTextColor(15, 23, 42);
+  doc.setTextColor(20, 21, 19);
   doc.text(personalInfo.name.toUpperCase(), margin, y);
   y += 5.5;
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
-  doc.setTextColor(29, 78, 216);
+  doc.setTextColor(22, 78, 59);
   doc.text(personalInfo.roleTitle, margin, y);
   y += 4.8;
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.8);
-  doc.setTextColor(71, 85, 105);
+  doc.setTextColor(74, 77, 72);
   doc.text(
     `${personalInfo.location} (${personalInfo.workMode})  |  ${personalInfo.phone}  |  ${personalInfo.email}`,
     margin,
@@ -111,14 +111,13 @@ export const downloadOfficialCvPdf = async (
   // 1. Summary
   drawSectionHeader('SUMMARY', 4);
   addWrappedText(
-    `${personalInfo.roleTitle} and B.S. Software Engineering graduate (NUML, 2026). ${personalInfo.intro} Experienced in AI-assisted software engineering backed by thorough human code review, debugging, and testing across client and enterprise-oriented projects.`
+    `${personalInfo.roleTitle} with a B.S. in Software Engineering from NUML. ${personalInfo.intro}`
   );
 
-  // 2. Technical Capabilities
-  drawSectionHeader('TECHNICAL CAPABILITIES', 4);
-  capabilitiesData.forEach((group) => {
-    const itemsText = group.items.map((item) => item.name).join(', ');
-    addBullet(`${group.title}: ${itemsText}`);
+  // 2. Technologies
+  drawSectionHeader('TECHNOLOGIES', 4);
+  technologyGroups.forEach((group) => {
+    addBullet(`${group.label}: ${group.items.join(', ')}`);
   });
 
   // 3. Experience
@@ -127,12 +126,12 @@ export const downloadOfficialCvPdf = async (
     checkPageBreak(14);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
+    doc.setTextColor(20, 21, 19);
     doc.text(exp.role, margin, y);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.8);
-    doc.setTextColor(71, 85, 105);
+    doc.setTextColor(74, 77, 72);
     doc.text(exp.period, margin + contentWidth, y, { align: 'right' });
     y += 4;
 
@@ -146,17 +145,17 @@ export const downloadOfficialCvPdf = async (
 
   // 4. Selected Projects
   drawSectionHeader('SELECTED WORK', 3.5);
-  caseStudiesData.forEach((proj) => {
+  selectedProjects.forEach((proj) => {
     checkPageBreak(16);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
+    doc.setTextColor(20, 21, 19);
     doc.text(proj.title, margin, y);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    doc.setTextColor(71, 85, 105);
-    doc.text(proj.scope, margin + contentWidth, y, { align: 'right' });
+    doc.setTextColor(74, 77, 72);
+    doc.text(proj.category, margin + contentWidth, y, { align: 'right' });
     y += 4;
 
     doc.setFont('helvetica', 'italic');
@@ -164,7 +163,9 @@ export const downloadOfficialCvPdf = async (
     y += 4;
 
     addBullet(proj.summary);
-    proj.responsibilities.slice(0, 2).forEach((resp) => addBullet(resp));
+    if (proj.liveUrl) {
+      addBullet(`Live: ${proj.liveUrl}`);
+    }
     y += 2;
   });
 
@@ -174,12 +175,12 @@ export const downloadOfficialCvPdf = async (
     checkPageBreak(12);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
-    doc.setTextColor(15, 23, 42);
+    doc.setTextColor(20, 21, 19);
     doc.text(edu.degree, margin, y);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.8);
-    doc.setTextColor(71, 85, 105);
+    doc.setTextColor(74, 77, 72);
     doc.text(edu.period, margin + contentWidth, y, { align: 'right' });
     y += 4;
 
